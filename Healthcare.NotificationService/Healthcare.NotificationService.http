@@ -1,0 +1,6 @@
+@Healthcare.NotificationService_HostAddress = http://localhost:5037
+
+GET {{Healthcare.NotificationService_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

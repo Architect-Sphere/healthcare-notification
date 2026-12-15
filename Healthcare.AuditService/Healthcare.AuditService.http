@@ -1,0 +1,6 @@
+@Healthcare.AuditService_HostAddress = http://localhost:5062
+
+GET {{Healthcare.AuditService_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
