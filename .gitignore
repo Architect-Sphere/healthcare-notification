@@ -1,7 +1,6 @@
-﻿bin/
+bin/
 obj/
 dist/
 node_modules/
 .angular/
 .vscode/
-

@@ -1,4 +1,8 @@
 ﻿# Healthcare Notification
 
-Local-only repository. No Git remote is configured.
+Healthcare notification and SignalR service.
+
+GitHub remote:
+
+`https://github.com/Architect-Sphere/healthcare-notification.git`
 
