@@ -29,16 +29,49 @@ builder.Services.AddMassTransit(x =>
     x.AddConsumer<Healthcare.NotificationService.Consumers.InvoicePaidConsumer>();
     x.AddConsumer<Healthcare.NotificationService.Consumers.SendEmailConsumer>();
 
+    var messagingTransport = builder.Configuration["Messaging:Transport"];
+    if (string.Equals(messagingTransport, "AzureServiceBus", StringComparison.OrdinalIgnoreCase))
+    {
+        var connectionString = builder.Configuration["AzureServiceBus:ConnectionString"];
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException("AzureServiceBus:ConnectionString is required when using Azure Service Bus.");
+        }
+
+        x.UsingAzureServiceBus((context, cfg) =>
+        {
+            cfg.Host(connectionString);
+            cfg.ConfigureEndpoints(context);
+        });
+        return;
+    }
+
+    if (!string.IsNullOrEmpty(messagingTransport) &&
+        !string.Equals(messagingTransport, "RabbitMQ", StringComparison.OrdinalIgnoreCase))
+    {
+        throw new InvalidOperationException($"Unsupported messaging transport '{messagingTransport}'.");
+    }
+
     var rabbitMqHost = builder.Configuration["RabbitMQ:Host"];
     if (!string.IsNullOrEmpty(rabbitMqHost))
     {
         x.UsingRabbitMq((context, cfg) =>
         {
-            cfg.Host(rabbitMqHost, h =>
+            Action<IRabbitMqHostConfigurator> configureHost = h =>
             {
                 h.Username(builder.Configuration["RabbitMQ:Username"] ?? "guest");
                 h.Password(builder.Configuration["RabbitMQ:Password"] ?? "guest");
-            });
+            };
+
+            if (Uri.TryCreate(rabbitMqHost, UriKind.Absolute, out var rabbitMqUri) &&
+                (rabbitMqUri.Scheme == "amqp" || rabbitMqUri.Scheme == "amqps"))
+            {
+                cfg.Host(rabbitMqUri, configureHost);
+            }
+            else
+            {
+                cfg.Host(rabbitMqHost, configureHost);
+            }
             cfg.ConfigureEndpoints(context);
         });
     }
@@ -148,6 +181,10 @@ app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapGet("/health/live", () => Results.Ok(new { status = "live" })).AllowAnonymous();
+app.MapGet("/health/ready", async (NotificationDbContext database, CancellationToken cancellationToken) =>
+    await database.Database.CanConnectAsync(cancellationToken) ? Results.Ok() : Results.StatusCode(503)).AllowAnonymous();
 
 app.MapControllers();
 app.MapHub<NotificationHub>("/hub/notifications");
